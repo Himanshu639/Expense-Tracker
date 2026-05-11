@@ -25,7 +25,12 @@ def load_transactions() -> list[dict]:
                 transactions_table.c.id.desc(),
             )
         ).fetchall()
-    return [dict(r._mapping) for r in rows]
+    result = []
+    for r in rows:
+        row = dict(r._mapping)
+        row["amount"] = float(row["amount"])   # Numeric → float (avoids decimal.Decimal in pandas)
+        result.append(row)
+    return result
 
 
 def add_transaction(

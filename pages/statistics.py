@@ -84,7 +84,7 @@ def render():
             xaxis=dict(showgrid=False),
             yaxis=dict(gridcolor="rgba(128,128,128,0.2)", tickprefix="₹"),
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
     # ── Pie + Line ─────────────────────────────────────────────────────────────
     col_pie, col_line = st.columns(2)
@@ -108,7 +108,7 @@ def render():
                 textinfo="percent",
                 hovertemplate="<b>%{label}</b><br>₹%{value:,.0f}<br>%{percent}<extra></extra>",
             )
-            st.plotly_chart(fig_pie, use_container_width=True)
+            st.plotly_chart(fig_pie, width="stretch")
         else:
             st.caption("No expense data for this year.")
 
@@ -136,7 +136,7 @@ def render():
             xaxis=dict(showgrid=False),
             yaxis=dict(gridcolor="rgba(128,128,128,0.2)", tickprefix="₹"),
         )
-        st.plotly_chart(fig_line, use_container_width=True)
+        st.plotly_chart(fig_line, width="stretch")
 
     st.divider()
 
@@ -210,7 +210,7 @@ def render():
             "Expense": "₹{:,.2f}",
             "Net":     "₹{:,.2f}",
         }),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.caption("Last 30 active days")

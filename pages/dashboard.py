@@ -6,7 +6,8 @@ import streamlit as st
 from datetime import date, datetime
 import pandas as pd
 from data.storage import (
-    load_transactions, add_transaction, get_balance, load_settings, CATEGORIES,
+    load_transactions, add_transaction, delete_transaction,
+    get_balance, load_settings, CATEGORIES,
 )
 
 
@@ -14,7 +15,7 @@ def format_inr(amount: float) -> str:
     """Indian rupee formatting: ₹1,23,456.78"""
     negative = amount < 0
     amount = abs(amount)
-    integer, decimal = f"{amount:.2f}".split(".")
+    integer, dec = f"{amount:.2f}".split(".")
     if len(integer) > 3:
         last3 = integer[-3:]
         rest = integer[:-3]
@@ -25,14 +26,14 @@ def format_inr(amount: float) -> str:
         if rest:
             groups.insert(0, rest)
         integer = ",".join(groups) + "," + last3
-    result = f"₹{integer}.{decimal}"
+    result = f"₹{integer}.{dec}"
     return f"-{result}" if negative else result
 
 
 def render():
     transactions = load_transactions()
-    balance      = get_balance(transactions)
-    total_income = sum(t["amount"] for t in transactions if t["type"] == "Income")
+    balance       = get_balance(transactions)
+    total_income  = sum(t["amount"] for t in transactions if t["type"] == "Income")
     total_expense = sum(t["amount"] for t in transactions if t["type"] == "Expense")
     settings      = load_settings()
     opening       = settings.get("opening_balance", 0.0)
@@ -42,13 +43,15 @@ def render():
     st.metric("Current Balance", format_inr(balance), delta=delta_label)
     st.divider()
 
-    # ── Summary row ───────────────────────────────────────────────────────────
+    # ── Summary row ────────────────────────────────────────────────────────────
     c1, c2, c3 = st.columns(3)
-    c1.metric("Total Income",    format_inr(total_income),
+    c1.metric("Total Income",
+              format_inr(total_income),
               f"{sum(1 for t in transactions if t['type']=='Income')} entries")
-    c2.metric("Total Expenses",  format_inr(total_expense),
+    c2.metric("Total Expenses",
+              format_inr(total_expense),
               f"{sum(1 for t in transactions if t['type']=='Expense')} entries")
-    c3.metric("Transactions",    len(transactions))
+    c3.metric("Transactions", len(transactions))
 
     st.divider()
 
@@ -76,7 +79,7 @@ def render():
             tx_type    = c6.selectbox("Type", ["Expense", "Income"])
 
             s1, s2 = st.columns(2)
-            save   = s1.form_submit_button("Save", use_container_width=True)
+            save   = s1.form_submit_button("Save",   use_container_width=True)
             cancel = s2.form_submit_button("Cancel", use_container_width=True)
 
             if save:
@@ -101,9 +104,13 @@ def render():
 
     # Filters
     fc1, fc2, fc3 = st.columns([3, 2, 2])
-    search      = fc1.text_input("Search", placeholder="Search by name…", label_visibility="collapsed")
-    type_filter = fc2.selectbox("Type", ["All", "Income", "Expense"], label_visibility="collapsed")
-    sort_by     = fc3.selectbox("Sort", ["Newest First", "Oldest First", "Highest Amount", "Lowest Amount"],
+    search      = fc1.text_input("Search", placeholder="Search by name…",
+                                 label_visibility="collapsed")
+    type_filter = fc2.selectbox("Type", ["All", "Income", "Expense"],
+                                label_visibility="collapsed")
+    sort_by     = fc3.selectbox("Sort",
+                                ["Newest First", "Oldest First",
+                                 "Highest Amount", "Lowest Amount"],
                                 label_visibility="collapsed")
 
     filtered = transactions[:]
@@ -126,8 +133,8 @@ def render():
     for t in filtered:
         sign = "+" if t["type"] == "Income" else "−"
         rows.append({
-            "Name":           t["name"],
-            "Amount":         f"{sign}{format_inr(t['amount'])}",
+            "Name":    t["name"],
+            "Amount":  f"{sign}{format_inr(t['amount'])}",
             "Category":       t["category"],
             "Date":           datetime.strptime(t["date"], "%Y-%m-%d").strftime("%d %b %Y"),
             "Payment Method": t["payment_method"],
@@ -135,5 +142,43 @@ def render():
         })
 
     df = pd.DataFrame(rows)
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df, hide_index=True, width="stretch")
     st.caption(f"{len(filtered)} of {len(transactions)} transaction(s)")
+
+    # ── Delete a transaction ───────────────────────────────────────────────────
+    with st.expander("🗑️ Delete a Transaction"):
+        if not filtered:
+            st.caption("No transactions match the current filter.")
+        else:
+            # Build a label → id map for the dropdown
+            options: dict[str, int] = {}
+            for t in filtered:
+                sign  = "+" if t["type"] == "Income" else "−"
+                label = (
+                    f"#{t['id']}  {t['name']}  ·  "
+                    f"{sign}{format_inr(t['amount'])}  ·  "
+                    f"{t['date']}  [{t['type']}]"
+                )
+                options[label] = t["id"]
+
+            selected_label = st.selectbox(
+                "Select transaction to delete",
+                list(options.keys()),
+                label_visibility="collapsed",
+            )
+
+            # Show a summary before confirming
+            sel_tx = next(t for t in filtered if t["id"] == options[selected_label])
+            sign   = "+" if sel_tx["type"] == "Income" else "−"
+            st.write(
+                f"**{sel_tx['name']}** — "
+                f"{sign}{format_inr(sel_tx['amount'])}  |  "
+                f"{sel_tx['category']}  |  "
+                f"{sel_tx['date']}  |  "
+                f"{sel_tx['payment_method']}  |  {sel_tx['type']}"
+            )
+
+            if st.button("Delete this transaction", type="primary"):
+                delete_transaction(options[selected_label])
+                st.success("Transaction deleted.")
+                st.rerun()
