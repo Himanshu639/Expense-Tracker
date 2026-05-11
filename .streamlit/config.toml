@@ -1,0 +1,3 @@
+# No theme override — Streamlit uses the user's system preference (light/dark)
+[server]
+headless = true
