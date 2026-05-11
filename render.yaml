@@ -6,14 +6,17 @@ services:
     startCommand: streamlit run main.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: expense-tracker-db
-          property: connectionString
+        sync: false        # You will paste this value manually in the Render dashboard
       - key: PYTHON_VERSION
         value: 3.11.0
 
-databases:
-  - name: expense-tracker-db
-    plan: free
-    databaseName: expense_tracker
-    user: expense_user
+# ── No database block here ─────────────────────────────────────────────────────
+# Render's managed Postgres requires a credit card even on the free plan.
+# Instead, use a free external PostgreSQL from https://neon.tech (no card needed).
+# Steps:
+#   1. Sign up at https://neon.tech
+#   2. Create a new project → copy the "Connection string" (starts with postgresql://)
+#   3. In the Render dashboard → your service → Environment → add:
+#        Key:   DATABASE_URL
+#        Value: <paste the Neon connection string>
+#   4. Save & redeploy
